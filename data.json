@@ -1,0 +1,43 @@
+{
+  "India": {
+    "Maharashtra": [
+      "Mumbai",
+      "Pune",
+      "Nagpur"
+    ],
+    "Karnataka": [
+      "Bengaluru",
+      "Mysuru",
+      "Mangaluru"
+    ],
+    "Tamilnadu":[
+        "Thanjavur",
+        "Tiruchirapalli",
+        "Chennai",
+        "Madurai"
+    ]
+  },
+  "United States": {
+    "California": [
+      "Los Angeles",
+      "San Francisco",
+      "San Diego"
+    ],
+    "New York": [
+      "New York City",
+      "Buffalo",
+      "Rochester"
+    ]
+  },
+  "Canada": {
+    "Ontario": [
+      "Toronto",
+      "Ottawa",
+      "Hamilton"
+    ],
+    "Quebec": [
+      "Montreal",
+      "Quebec City"
+    ]
+  }
+}

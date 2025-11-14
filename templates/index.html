@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Astro Predictions Generator</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f4f9; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.1); }
+        h1 { text-align: center; color: #333; }
+        .input-group, .prediction-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; }
+        input[type="text"], input[type="date"], input[type="time"], select, textarea {
+            width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;
+        }
+        textarea { height: 100px; resize: vertical; background-color: #e9ecef; }
+        .button-group { text-align: center; margin-top: 20px; }
+        button { padding: 10px 20px; margin: 5px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: background-color 0.3s; }
+        #generate-btn { background-color: #007bff; color: white; }
+        #generate-btn:hover { background-color: #0056b3; }
+        #export-btn { background-color: #28a745; color: white; }
+        #export-btn:hover { background-color: #1e7e34; }
+        #clear-btn { background-color: #dc3545; color: white; }
+        #clear-btn:hover { background-color: #c82333; }
+        .prediction-section { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 20px; }
+        .full-width { grid-column: 1 / -1; }
+        .error { color: red; font-weight: bold; text-align: center; margin-bottom: 15px; }
+        .loading { text-align: center; margin-top: 20px; color: #007bff; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🔮 AI Astrology Predictions - By Mohanavannan Pichai</h1>
+
+    <div id="error-message" class="error" style="display: none;"></div>
+    <div id="loading-message" class="loading" style="display: none;">Generating predictions... Please wait, this can take a moment.</div>
+
+    <form id="astro-form">
+        <div class="input-group">
+            <label for="full_name">Full Name (First, Middle, Last/Surname)</label>
+            <input type="text" id="full_name" required>
+        </div>
+        
+        <div style="display: flex; gap: 20px;">
+            <div class="input-group" style="flex: 1;">
+                <label for="dob">Date of Birth</label>
+                <input type="date" id="dob" required>
+            </div>
+            <div class="input-group" style="flex: 1;">
+                <label for="tob">Time of Birth (e.g., 14:30)</label>
+                <input type="time" id="tob" required>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <div class="input-group" style="flex: 1;">
+                <label for="country">Country</label>
+                <select id="country" required onchange="fetchStates()">
+                    <option value="" disabled selected>Select Country</option>
+                    {% for country in countries %}
+                    <option value="{{ country }}">{{ country }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="input-group" style="flex: 1;">
+                <label for="state">State/Province</label>
+                <select id="state" required onchange="fetchCities()">
+                    <option value="" disabled selected>Select State</option>
+                </select>
+            </div>
+            <div class="input-group" style="flex: 1;">
+                <label for="city">City/Village/Town</label>
+                <select id="city" required>
+                    <option value="" disabled selected>Select City</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label for="language">Prediction Language</label>
+            <select id="language" required>
+                {% for lang in languages %}
+                <option value="{{ lang }}">{{ lang }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="input-group">
+            <label for="astropractice">Astrology Practice</label>
+            <select id="astropractice" required>
+                {% for astropractice in astropractices %}
+                <option value="{{ astropractice }}">{{ astropractice }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="button-group">
+            <button type="submit" id="generate-btn">Generate Astro Predictions</button>
+            <button type="button" id="export-btn" disabled>Export to PDF</button>
+            <button type="button" id="clear-btn" onclick="clearAll()">Clear All</button>
+        </div>
+    </form>
+
+    <div class="prediction-section" id="prediction-output" style="display: none;">
+        <div class="full-width input-group">
+            <label for="general_pred">1. General Predictions</label>
+            <textarea id="general_pred" readonly></textarea>
+        </div>
+        <div class="input-group">
+            <label for="academic_pred">2. Academic/Education Specific Predictions</label>
+            <textarea id="academic_pred" readonly></textarea>
+        </div>
+        <div class="input-group">
+            <label for="personal_pred">3. Personal Life Predictions</label>
+            <textarea id="personal_pred" readonly></textarea>
+        </div>
+        <div class="input-group">
+            <label for="career_pred">4. Career Prediction</label>
+            <textarea id="career_pred" readonly></textarea>
+        </div>
+        <div class="input-group">
+            <label for="marriage_pred">5. Marriage Life and Children's Predictions</label>
+            <textarea id="marriage_pred" readonly></textarea>
+        </div>
+    </div>
+</div>
+
+<script>
+    const form = document.getElementById('astro-form');
+    const generateBtn = document.getElementById('generate-btn');
+    const exportBtn = document.getElementById('export-btn');
+    const errorMsg = document.getElementById('error-message');
+    const loadingMsg = document.getElementById('loading-message');
+    const predictionOutput = document.getElementById('prediction-output');
+    
+    let lastInputData = {};
+    let lastOutputData = {};
+
+    function clearAll() {
+        form.reset();
+        errorMsg.style.display = 'none';
+        predictionOutput.style.display = 'none';
+        exportBtn.disabled = true;
+        document.getElementById('state').innerHTML = '<option value="" disabled selected>Select State</option>';
+        document.getElementById('city').innerHTML = '<option value="" disabled selected>Select City</option>';
+        lastInputData = {};
+        lastOutputData = {};
+    }
+
+    async function fetchData(url, data) {
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        } catch (error) {
+            console.error("Fetch Error:", error);
+            errorMsg.textContent = error.message;
+            errorMsg.style.display = 'block';
+            return null;
+        }
+    }
+
+    function populateDropdown(dropdownId, items, placeholder = "Select...") {
+        const dropdown = document.getElementById(dropdownId);
+        dropdown.innerHTML = `<option value="" disabled selected>${placeholder}</option>`;
+        items.forEach(item => {
+            const option = document.createElement('option');
+            option.value = item;
+            option.textContent = item;
+            dropdown.appendChild(option);
+        });
+        // Clear subsequent dropdowns
+        if (dropdownId === 'country') {
+            populateDropdown('state', [], 'Select State');
+            populateDropdown('city', [], 'Select City');
+        } else if (dropdownId === 'state') {
+            populateDropdown('city', [], 'Select City');
+        }
+    }
+
+    async function fetchStates() {
+        const country = document.getElementById('country').value;
+        if (!country) return;
+
+        const data = await fetchData('/get_states', { country });
+        if (data) {
+            populateDropdown('state', data, 'Select State');
+        }
+    }
+
+    async function fetchCities() {
+        const country = document.getElementById('country').value;
+        const state = document.getElementById('state').value;
+        if (!country || !state) return;
+
+        const data = await fetchData('/get_cities', { country, state });
+        if (data) {
+            populateDropdown('city', data, 'Select City');
+        }
+    }
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorMsg.style.display = 'none';
+        loadingMsg.style.display = 'block';
+        generateBtn.disabled = true;
+        exportBtn.disabled = true;
+        predictionOutput.style.display = 'none';
+
+        // Gather all inputs
+        lastInputData = {
+            'name': document.getElementById('full_name').value,
+            'dob': document.getElementById('dob').value,
+            'tob': document.getElementById('tob').value,
+            'country': document.getElementById('country').value,
+            'state': document.getElementById('state').value,
+            'city': document.getElementById('city').value,
+            'language': document.getElementById('language').value,
+            'astropractice': document.getElementById('astropractice').value
+
+        };
+
+        const response = await fetchData('/generate_predictions', lastInputData);
+
+        loadingMsg.style.display = 'none';
+        generateBtn.disabled = false;
+
+        if (response && !response.error) {
+            lastOutputData = response;
+            
+            // Populate text boxes
+            document.getElementById('general_pred').value = response.general;
+            document.getElementById('academic_pred').value = response.academic;
+            document.getElementById('personal_pred').value = response.personal;
+            document.getElementById('career_pred').value = response.career;
+            document.getElementById('marriage_pred').value = response.marriage;
+
+            predictionOutput.style.display = 'grid';
+            exportBtn.disabled = false;
+        } else if (response && response.error) {
+            errorMsg.textContent = response.error;
+            errorMsg.style.display = 'block';
+        }
+    });
+
+    exportBtn.addEventListener('click', async () => {
+        // The /export_pdf endpoint expects the data for robustness, even though 
+        // the server-side will try to retrieve it from the request environment.
+        const allData = {
+            input_data: {
+                'Name': lastInputData.name,
+                'Date of Birth': lastInputData.dob,
+                'Time of Birth': lastInputData.tob,
+                'Place of Birth': `${lastInputData.city}, ${lastInputData.state}, ${lastInputData.country}`,
+                'Language': lastInputData.language,
+                'Astro Practice':lastInputData.astropractice
+            },
+            output_data: lastOutputData
+        };
+
+        try {
+            const response = await fetch('/export_pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(allData)
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+            }
+
+            // Trigger file download
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = response.headers.get('Content-Disposition').split('filename=')[1] || 'Astro_Prediction_Report.pdf';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            
+        } catch (error) {
+            console.error("PDF Export Error:", error);
+            errorMsg.textContent = `PDF Export Failed: ${error.message}`;
+            errorMsg.style.display = 'block';
+        }
+    });
+</script>
+</body>
+</html>
